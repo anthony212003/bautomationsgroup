@@ -1,6 +1,6 @@
 export function CircuitBLogo({ className = "h-9 w-9" }: { className?: string }) {
   return (
-    <svg viewBox="0 0 64 64" fill="none" className={className} xmlns="http://w3.org">
+    <svg width={36} height={36} viewBox="0 0 64 64" fill="none" className={`shrink-0 ${className || "w-9 h-9"}`} xmlns="http://w3.org">
       <defs>
         <linearGradient id="bagGrad" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
           <stop offset="0%" stopColor="#00E5FF" />

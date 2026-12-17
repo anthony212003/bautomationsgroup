@@ -1,5 +1,20 @@
 import Navbar from "@/components/Navbar";
 import PricingGrid, { PlanTier } from "@/components/pricinggrid";
+import { getBaserowRows } from "@/lib/baserow";
+
+export const dynamic = "force-dynamic";
+
+interface BaserowPlanRow {
+  id: number;
+  Active?: boolean;
+  slug?: string;
+  name?: string;
+  Name?: string;
+  tagline?: string;
+  monthly_price?: number | string;
+  featured?: boolean;
+  features?: string;
+}
 
 const DEFAULT_PLANS: PlanTier[] = [
   {
@@ -45,7 +60,32 @@ const DEFAULT_PLANS: PlanTier[] = [
   },
 ];
 
-export default function PricingPage() {
+async function getLivePlans(): Promise<PlanTier[]> {
+  try {
+    const rows = await getBaserowRows<BaserowPlanRow>(process.env.BASEROW_TABLE_PLANS);
+    const active = rows.filter((r) => r.Active && (r.name || r.Name));
+    if (active.length === 0) return DEFAULT_PLANS;
+
+    return active.map((r) => ({
+      id: r.slug || String(r.id),
+      slug: r.slug || String(r.id),
+      name: r.name || r.Name || "Plan",
+      tagline: r.tagline || "",
+      monthlyPrice: Number(r.monthly_price || 0),
+      featured: Boolean(r.featured),
+      features: (r.features || "")
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter(Boolean),
+    }));
+  } catch {
+    return DEFAULT_PLANS;
+  }
+}
+
+export default async function PricingPage() {
+  const plans = await getLivePlans();
+
   return (
     <div className="min-h-screen bg-[#0B1120] text-[#F8FAFC]">
       <Navbar />
@@ -61,7 +101,7 @@ export default function PricingPage() {
             Deploy custom AI agents, voice systems, and zero-latency n8n pipelines engineered to replace manual bottlenecks.
           </p>
         </div>
-        <PricingGrid plans={DEFAULT_PLANS} />
+        <PricingGrid plans={plans} />
       </main>
     </div>
   );

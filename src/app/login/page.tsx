@@ -24,13 +24,21 @@ export default function LoginPage() {
       redirect: false,
     });
 
-    setLoading(false);
     if (res?.error) {
+      setLoading(false);
       setError("Invalid email or password.");
-    } else {
-      router.push("/admin");
-      router.refresh();
+      return;
     }
+
+    try {
+      const profileRes = await fetch("/api/user/profile");
+      const profileData = await profileRes.json();
+      const role = profileData?.user?.role;
+      router.push(role === "ADMIN" ? "/admin" : "/dashboard/account");
+    } catch {
+      router.push("/dashboard/account");
+    }
+    router.refresh();
   }
 
   return (

@@ -1,7 +1,11 @@
 import Link from "next/link";
+import { auth } from "@/auth";
 import { CircuitBLogo } from "./CircuitBLogo";
 
-export default function Navbar() {
+export default async function Navbar() {
+  const session = await auth();
+  const role = (session?.user as { role?: string } | undefined)?.role;
+
   return (
     <header className="sticky top-0 z-40 border-b border-white/10 bg-[#0B1120]/90 backdrop-blur-md">
       <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-4">
@@ -21,12 +25,39 @@ export default function Navbar() {
         </nav>
 
         <div className="flex items-center gap-3">
-          <Link href="/login" className="rounded-lg border border-white/15 px-3.5 py-2 text-xs font-semibold hover:border-[#00E5FF]">
-            Client Login
-          </Link>
-          <Link href="/pricing" className="rounded-lg bg-[#3B82F6] px-4 py-2 text-xs font-semibold text-white hover:bg-[#2563EB]">
-            Get Started
-          </Link>
+          {session?.user ? (
+            <>
+              <Link
+                href="/dashboard/account"
+                className="rounded-lg border border-white/15 px-3.5 py-2 text-xs font-semibold hover:border-[#00E5FF]"
+              >
+                Client Portal
+              </Link>
+              {role === "ADMIN" && (
+                <Link
+                  href="/admin"
+                  className="rounded-lg bg-[#3B82F6] px-4 py-2 text-xs font-semibold text-white hover:bg-[#2563EB]"
+                >
+                  Admin Console
+                </Link>
+              )}
+            </>
+          ) : (
+            <>
+              <Link
+                href="/login"
+                className="rounded-lg border border-white/15 px-3.5 py-2 text-xs font-semibold hover:border-[#00E5FF]"
+              >
+                Client Login
+              </Link>
+              <Link
+                href="/pricing"
+                className="rounded-lg bg-[#3B82F6] px-4 py-2 text-xs font-semibold text-white hover:bg-[#2563EB]"
+              >
+                Get Started
+              </Link>
+            </>
+          )}
         </div>
       </div>
     </header>

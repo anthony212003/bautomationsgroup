@@ -7,14 +7,16 @@ import {
   updateBaserowRow,
   deleteBaserowRow,
 } from "@/lib/baserow";
+import { recordActivity } from "@/lib/activity-log";
 
-async function requireAdmin() {
+async function getAdminSession() {
   const session = await auth();
-  return (session?.user as { role?: string })?.role === "ADMIN";
+  if ((session?.user as { role?: string })?.role !== "ADMIN") return null;
+  return session;
 }
 
 export async function GET() {
-  if (!(await requireAdmin())) {
+  if (!(await getAdminSession())) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
   }
   const users = await getBaserowRows<BaserowUser>(process.env.BASEROW_TABLE_USERS);
@@ -23,11 +25,24 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
-  if (!(await requireAdmin())) {
+  const session = await getAdminSession();
+  if (!session?.user?.email) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
   }
   const body = await req.json();
-  const { name, email, password, company, role, plan_slug, billing_cycle, account_status, wallet_balance } = body;
+  const {
+    name,
+    email,
+    password,
+    company,
+    role,
+    plan_slug,
+    billing_cycle,
+    account_status,
+    wallet_balance,
+    active_promo,
+    parent_account_email,
+  } = body;
 
   if (!name || !email || !password) {
     return NextResponse.json({ error: "Name, email, and password are required." }, { status: 400 });
@@ -46,20 +61,32 @@ export async function POST(req: Request) {
     password_hash,
     company: company || "",
     role: role === "ADMIN" ? "ADMIN" : "CLIENT",
-    plan_slug: plan_slug || "core",
+    plan_slug: plan_slug || "starter",
     billing_cycle: billing_cycle || "monthly",
     account_status: account_status || "ACTIVE",
     wallet_balance: Number(wallet_balance) || 0,
+    active_promo: active_promo || "",
+    parent_account_email: parent_account_email || "",
     preferred_payment: "stripe",
   });
 
   if (!created) return NextResponse.json({ error: "Failed to create user" }, { status: 500 });
+
+  await recordActivity({
+    actorEmail: session.user.email,
+    actorRole: "ADMIN",
+    company: company || "",
+    category: "ACCOUNTS",
+    action: `Created ${role === "ADMIN" ? "Admin" : "Client"} account for ${email}`,
+  });
+
   const { password_hash: _, ...safeUser } = created;
   return NextResponse.json(safeUser);
 }
 
 export async function PATCH(req: Request) {
-  if (!(await requireAdmin())) {
+  const session = await getAdminSession();
+  if (!session?.user?.email) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
   }
   const { id, ...updates } = await req.json();
@@ -76,18 +103,33 @@ export async function PATCH(req: Request) {
     updates
   );
   if (!updated) return NextResponse.json({ error: "Update failed" }, { status: 500 });
+
+  await recordActivity({
+    actorEmail: session.user.email,
+    actorRole: "ADMIN",
+    company: updated.company || "",
+    category: "ACCOUNTS",
+    action: `Updated account #${id} (${updated.email})`,
+  });
+
   const { password_hash: _, ...safeUser } = updated;
   return NextResponse.json(safeUser);
 }
 
 export async function DELETE(req: Request) {
-  if (!(await requireAdmin())) {
+  const session = await getAdminSession();
+  if (!session?.user?.email) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
   }
-  const { searchParams } = new URL(req.url);
-  const id = searchParams.get("id");
+  const id = new URL(req.url).searchParams.get("id");
   if (!id) return NextResponse.json({ error: "User ID required" }, { status: 400 });
 
   const ok = await deleteBaserowRow(process.env.BASEROW_TABLE_USERS!, id);
+  await recordActivity({
+    actorEmail: session.user.email,
+    actorRole: "ADMIN",
+    category: "ACCOUNTS",
+    action: `Deleted account #${id}`,
+  });
   return NextResponse.json({ deleted: ok });
 }

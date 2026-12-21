@@ -50,7 +50,7 @@ export default function FormsManagementPage() {
     <div className="max-w-4xl space-y-6">
       <div>
         <span className="font-mono text-xs uppercase text-[#00E5FF]">// INTAKE & WEBHOOKS</span>
-        <h1 className="mt-1 text-2xl font-bold">Forms Management</h1>
+        <h1 className="mt-1 text-2xl font-bold">B-Forms</h1>
       </div>
 
       <form onSubmit={saveForm} className="space-y-3 rounded-2xl border border-white/10 bg-[#131C31] p-5">
